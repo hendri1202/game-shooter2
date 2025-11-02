@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <title>Neon Arena — Top‑Down Shooter</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game" aria-label="Game canvas" role="img"></canvas>
+
+      <div id="hud" class="hud">
+        <div class="hud-row">
+          <div id="hud-score">Score: 0</div>
+          <div id="hud-high">High: 0</div>
+          <div id="hud-hp">HP: 100</div>
+          <div id="hud-coins">Coins: 0</div>
+          <div id="hud-rockets">Rockets: 0</div>
+          <button id="btn-pause" class="btn small mobile-only" title="Pause">Pause</button>
+        </div>
+      </div>
+
+      <div id="menu" class="overlay">
+        <div class="panel">
+          <h1>Neon Arena</h1>
+          <p class="subtitle">Top‑Down Shooter</p>
+          <div class="tips">
+            <p><strong>Desktop:</strong> WASD/Arrows bergerak, mouse membidik, klik/Spasi menembak, P jeda.</p>
+            <p><strong>Mobile:</strong> Seret kiri untuk bergerak, seret kanan untuk membidik, auto‑fire.</p>
+          </div>
+          <div class="actions">
+            <button id="btn-sp" class="btn primary">Single Player</button>
+            <button id="btn-mp" class="btn">Multiplayer</button>
+            <button id="btn-shop" class="btn">Shop</button>
+            <button id="btn-settings" class="btn">Pengaturan</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pause" class="overlay hidden">
+        <div class="panel">
+          <h2>Jeda</h2>
+          <div class="actions">
+            <button id="btn-resume" class="btn primary">Lanjut</button>
+            <button id="btn-restart" class="btn">Ulang</button>
+            <button id="btn-settings-2" class="btn">Pengaturan</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="gameover" class="overlay hidden">
+        <div class="panel">
+          <h2>Kalah!</h2>
+          <p id="final-score">Score: 0</p>
+          <div class="actions">
+            <button id="btn-again" class="btn primary">Main Lagi</button>
+            <button id="btn-settings-3" class="btn">Pengaturan</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="settings" class="overlay hidden">
+        <div class="panel">
+          <h2>Pengaturan</h2>
+          <div class="settings-grid">
+            <label class="row">
+              <span>Audio</span>
+              <input type="checkbox" id="opt-audio" checked />
+            </label>
+            <label class="row">
+              <span>Screen shake</span>
+              <input type="checkbox" id="opt-shake" checked />
+            </label>
+            <label class="row">
+              <span>Particles</span>
+              <select id="opt-particles">
+                <option value="low">Low</option>
+                <option value="med" selected>Medium</option>
+                <option value="high">High</option>
+              </select>
+            </label>
+          </div>
+          <div class="actions">
+            <button id="btn-settings-close" class="btn primary">Tutup</button>
+          </div>
+        </div>
+      </div>
+      </div>
+
+      <div id="login" class="overlay hidden">
+        <div class="panel">
+          <h2>Login</h2>
+          <div class="settings-grid">
+            <label class="row"><span>Nama</span><input id="login-name" type="text" placeholder="Namamu" maxlength="16" /></label>
+          </div>
+          <div class="actions">
+            <button id="btn-login-go" class="btn primary">Masuk</button>
+            <button id="btn-login-cancel" class="btn">Batal</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="servers" class="overlay hidden">
+        <div class="panel">
+          <h2>Pilih Public Server</h2>
+          <div id="servers-list" class="list"></div>
+          <div class="actions">
+            <button id="btn-servers-refresh" class="btn">Refresh</button>
+            <button id="btn-servers-close" class="btn">Tutup</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="rooms" class="overlay hidden">
+        <div class="panel">
+          <h2>Pilih Room</h2>
+          <div id="rooms-list" class="list"></div>
+          <div class="actions">
+            <button id="btn-room-auto" class="btn primary">Auto Join</button>
+            <button id="btn-room-new" class="btn">Buat Room Baru</button>
+            <button id="btn-rooms-back" class="btn">Kembali</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="shop" class="overlay hidden">
+        <div class="panel">
+          <h2>Shop</h2>
+          <p id="shop-coins">Coins: 0</p>
+          <div id="shop-items" class="list">
+            <button class="btn buy" data-item="rapid" data-cost="200">⚡ Rapid Fire +15% (200)</button>
+            <button class="btn buy" data-item="spread" data-cost="150">🔱 Spread +1 (150)</button>
+            <button class="btn buy" data-item="shield" data-cost="120">🛡️ Shield +20 (120)</button>
+            <button class="btn buy" data-item="rocket3" data-cost="180">🚀 Rocket Ammo +3 (180)</button>
+            <button class="btn buy" data-item="maxhp" data-cost="160">❤️ Max HP +10 (160)</button>
+          </div>
+          <div class="actions">
+            <button id="btn-shop-close" class="btn">Tutup</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script defer src="game.js"></script>
+  </body>
+  </html>

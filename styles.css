@@ -1,0 +1,56 @@
+:root{
+  --bg: #0b0f15;
+  --fg: #d8e8ff;
+  --muted: #8aa1c7;
+  --primary: #54e1ff;
+  --accent: #ff4df0;
+  --good: #4dff96;
+  --warn: #ffd24d;
+  --danger: #ff6b6b;
+  --panel: rgba(14,18,26,0.92);
+  --glass: rgba(200,220,255,0.06);
+}
+
+*{box-sizing:border-box}
+html,body,#app{height:100%}
+html,body{margin:0;padding:0;background:radial-gradient(1200px 800px at 50% 20%, #0f1522 0%, #0b0f15 60%, #080b11 100%);color:var(--fg);font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+
+#app{position:relative;overflow:hidden}
+
+canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;background:transparent;z-index:0;touch-action:none}
+
+.hud{position:absolute;left:0;right:0;top:0;padding:10px;display:flex;justify-content:center;pointer-events:none;z-index:2}
+.hud-row{display:flex;gap:16px;align-items:center;background:var(--glass);backdrop-filter: blur(6px);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:8px 12px;box-shadow:0 6px 18px rgba(0,0,0,0.25)}
+.hud-row > *{pointer-events:auto}
+
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg, rgba(4,7,12,0.65), rgba(4,7,12,0.85));backdrop-filter: blur(2px);z-index:3}
+.overlay.hidden{display:none}
+
+.panel{min-width:min(680px, 92vw);max-width:92vw;background:var(--panel);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:24px 20px;box-shadow:0 12px 36px rgba(0,0,0,0.35)}
+.panel h1,.panel h2{margin:6px 0 8px}
+.panel .subtitle{margin:0 0 8px;color:var(--muted)}
+.panel .tips{color:var(--muted);font-size:0.95rem;margin:6px 0 14px}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+.list{display:flex;flex-direction:column;gap:8px;margin:12px 0;max-height:50vh;overflow:auto}
+
+.btn{appearance:none;border:1px solid rgba(255,255,255,0.14);background:rgba(200,220,255,0.06);color:var(--fg);padding:10px 14px;border-radius:10px;cursor:pointer;transition:150ms transform ease, 150ms background-color ease}
+.btn.small{padding:6px 10px;border-radius:8px}
+.btn:hover{transform:translateY(-1px);background:rgba(200,220,255,0.1)}
+.btn:active{transform:translateY(0)}
+.btn.primary{border-color: rgba(84,225,255,0.7);background:linear-gradient(180deg, rgba(84,225,255,0.25), rgba(84,225,255,0.15))}
+
+.settings-grid{display:grid;grid-template-columns:1fr auto;gap:12px 16px;margin:12px 0}
+.settings-grid .row{display:contents}
+.settings-grid .row > span{align-self:center;color:var(--muted)}
+
+.mobile-only{display:none}
+@media (pointer:coarse){
+  .mobile-only{display:inline-block}
+}
+
+/* Subtle scanlines for retro feel */
+#app::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.02) 1px, transparent 1px, transparent 3px);mix-blend-mode:soft-light;pointer-events:none}
+
+/* Neon accents */
+.panel h1{color:var(--primary);text-shadow:0 0 16px rgba(84,225,255,0.45)}
+.panel h2{color:var(--accent);text-shadow:0 0 12px rgba(255,77,240,0.45)}
