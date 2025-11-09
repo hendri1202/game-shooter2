@@ -193,30 +193,108 @@
       p.rocketAmmo = Number(this.profile?.rocketAmmo||0)||0;
     }
     loop(now){ if(!this.running) return; const dt=Math.min(0.033, (now-this.lastTime)/1000); this.lastTime=now; if(this.state==='playing'){ this.update(dt); } this.draw(); if(this.state!=='paused') requestAnimationFrame(t=>this.loop(t)); }
-    update(dt){ this.time+=dt; this.bgTime+=dt; const p=this.player; p.update(dt,this); if(this.net) this.net.update(dt);
-      const isMp = !!(this.net && this.net.room);
-      if(!isMp){
-        this.waveTime+=dt; this.spawnTimer-=dt; const targetInterval=clamp(1.2 - Math.min(0.8, Math.floor(this.waveTime/10)*0.1) - (this.waveTime*0.008), 0.35, 1.2); this.spawnInterval=this.spawnInterval*0.98 + targetInterval*0.02; while(this.spawnTimer<=0){ this.spawnEnemy(); this.spawnTimer+=this.spawnInterval; }
-        for(const e of this.enemies) e.update(dt,this);
-      }
-      for(const peer of this.peers.values()) if(typeof peer.update==='function') peer.update(dt);
-      for(const b of this.bullets) b.update(dt,this); for(const pu of this.powerups) pu.update(dt,this); for(const pa of this.particles) pa.update(dt,this);
-      if(!isMp){
-        for(const b of this.bullets){ if(!b.friendly||!b.alive) continue; for(const e of this.enemies){ if(!e.alive) continue; const rr=b.r+e.r, rr2=rr*rr; if(dist2(b.x,b.y,e.x,e.y)<=rr2){
-              if(b.aoe){ const r2=b.aoe*b.aoe; for(const e2 of this.enemies){ if(!e2.alive) continue; if(dist2(b.x,b.y,e2.x,e2.y)<=r2){ e2.hit(b.damage); if(!e2.alive) this.onEnemyKilled(e2); } } if(this.settings.audio) SFX.explode(); this.shake=Math.min(1.2,this.shake+0.6); const count=this.settings.particles==='high'?36:this.settings.particles==='med'?22:12; for(let i=0;i<count;i++){ const a=Math.random()*TAU; const sp=rnd(50,220); const vx=Math.cos(a)*sp, vy=Math.sin(a)*sp; this.particles.push(new Particle(b.x,b.y,vx,vy,rnd(0.3,0.9),'#ffa94d')); } }
-              else { e.hit(b.damage); if(!e.alive) this.onEnemyKilled(e); }
-              b.alive=false; break; } } }
-        for(const e of this.enemies){ if(!e.alive) continue; const rr=this.player.r+e.r, rr2=rr*rr; if(dist2(this.player.x,this.player.y,e.x,e.y)<=rr2){ this.player.takeDamage(e.kind==='tank'?24:15,this); if(this.settings.audio) SFX.hit(); e.alive=false; this.onEnemyKilled(e,true); } }
-        for(const pu of this.powerups){ const rr=this.player.r+pu.r, rr2=rr*rr; if(dist2(this.player.x,this.player.y,pu.x,pu.y)<=rr2){ pu.apply(this.player); if(this.settings.audio) SFX.power(); } }
-      }
-      this.enemies=this.enemies.filter(o=>o.alive); this.bullets=this.bullets.filter(o=>o.alive); this.powerups=this.powerups.filter(o=>o.alive); this.particles=this.particles.filter(o=>o.alive);
-      this.shake*=0.9; if(this.shake<0.02) this.shake=0;
-      if(this.onHud) this.onHud({ score: (!!(this.net&&this.net.room) ? (this.score||0) : this.score), high:this.high, hp:Math.max(0,Math.round(this.player.hp)), shield:Math.round(this.player.shield), coins:this.profile?.coins||0, rockets:this.player.rocketAmmo||0 });
-      if(this.player.hp<=0){ this.state='over'; this.running=true; this.high=Math.max(this.high,this.score); localStorage.setItem('neon-arena:highscore', String(this.high)); if(this.onGameOver) this.onGameOver({ score:this.score, high:this.high }); }
+    update(dt){
+      this.time += dt;
+      this.bgTime += dt;
+      this.updatePlayer(dt);
+      this.updateEnemies(dt);
+      this.updateProjectiles(dt);
+      this.updatePowerups(dt);
+      this.checkCollisions();
+      this.updateParticles(dt);
+      this.updatePeers(dt);
+      this.updateSpawns(dt);
+      this.updateHud();
+      this.updateShake(dt);
+      this.cleanupEntities();
+      this.checkGameOver();
     }
-    onEnemyKilled(e, byTouch=false){ const isMp=!!(this.net&&this.net.room); if(!isMp){ this.score+=e.reward; if(this.profile){ this.profile.coins=(this.profile.coins||0)+e.reward; saveProfile(this.profile); } } const count=this.settings.particles==='high'?26:this.settings.particles==='med'?16:8; for(let i=0;i<count;i++){ const a=Math.random()*TAU; const sp=rnd(30,160); const vx=Math.cos(a)*sp, vy=Math.sin(a)*sp; this.particles.push(new Particle(e.x,e.y,vx,vy,rnd(0.3,0.9), e.color)); } if(!byTouch && this.settings.audio) SFX.explode(); if(Math.random()<0.12){ const kinds=['rapid','spread','heal','shield']; const kind=kinds[(Math.random()*kinds.length)|0]; this.powerups.push(new PowerUp(e.x,e.y,kind)); } }
-    spawnEnemy(){ const margin=24; const side=rndi(0,3); let x=0,y=0; if(side===0){ x=rnd(0,this.w); y=-margin; } if(side===1){ x=this.w+margin; y=rnd(0,this.h); } if(side===2){ x=rnd(0,this.w); y=this.h+margin; } if(side===3){ x=-margin; y=rnd(0,this.h); } const t=this.waveTime; let kind='chaser'; const r=Math.random(); if(t>8 && r<0.25) kind='fast'; if(t>20 && r<0.42) kind='fast'; if(t>30 && r<0.16) kind='tank'; const e=new Enemy(x,y,kind); this.enemies.push(e); }
-    drawBackground(ctx){ const w=this.w, h=this.h; ctx.save(); ctx.globalAlpha=0.8; const g=ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,'#0d1320'); g.addColorStop(1,'#0a0f17'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h); ctx.restore(); ctx.save(); ctx.strokeStyle='rgba(84,225,255,0.08)'; const t=this.bgTime*20; const step=36; ctx.translate((t%step),(t%step)); for(let x=-step;x<w+step;x+=step){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); } for(let y=-step;y<h+step;y+=step){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); } ctx.restore(); }
+    updatePlayer(dt) { this.player.update(dt, this); }
+    updateEnemies(dt) { for (const e of this.enemies) e.update(dt, this); }
+    updateProjectiles(dt) { for (const b of this.bullets) b.update(dt, this); }
+    updatePowerups(dt) { for (const p of this.powerups) p.update(dt, this); }
+    updateParticles(dt) { for (const p of this.particles) p.update(dt, this); }
+    updatePeers(dt) { for (const p of this.peers.values()) if (typeof p.update === 'function') p.update(dt); }
+    updateSpawns(dt) {
+      if (this.net && this.net.room) return;
+      this.waveTime += dt;
+      this.spawnTimer -= dt;
+      const targetInterval = clamp(1.2 - Math.min(0.8, Math.floor(this.waveTime / 10) * 0.1) - (this.waveTime * 0.008), 0.35, 1.2);
+      this.spawnInterval = this.spawnInterval * 0.98 + targetInterval * 0.02;
+      while (this.spawnTimer <= 0) {
+        this.spawnEnemy();
+        this.spawnTimer += this.spawnInterval;
+      }
+    }
+    updateHud() { if (this.onHud) this.onHud({ score: (!!(this.net && this.net.room) ? (this.score || 0) : this.score), high: this.high, hp: Math.max(0, Math.round(this.player.hp)), shield: Math.round(this.player.shield), coins: this.profile?.coins || 0, rockets: this.player.rocketAmmo || 0 }); }
+    updateShake() { this.shake *= 0.9; if (this.shake < 0.02) this.shake = 0; }
+    cleanupEntities() {
+      this.enemies = this.enemies.filter(o => o.alive);
+      this.bullets = this.bullets.filter(o => o.alive);
+      this.powerups = this.powerups.filter(o => o.alive);
+      this.particles = this.particles.filter(o => o.alive);
+    }
+    checkGameOver() { if (this.player.hp <= 0) { this.state = 'over'; this.running = true; this.high = Math.max(this.high, this.score); localStorage.setItem('neon-arena:highscore', String(this.high)); if (this.onGameOver) this.onGameOver({ score: this.score, high: this.high }); } }
+    checkCollisions() {
+      const isMp = !!(this.net && this.net.room);
+      if (isMp) return;
+
+      for (const b of this.bullets) {
+        if (!b.friendly || !b.alive) continue;
+        for (const e of this.enemies) {
+          if (!e.alive) continue;
+          const rr = b.r + e.r, rr2 = rr * rr;
+          if (dist2(b.x, b.y, e.x, e.y) <= rr2) {
+            if (b.aoe) {
+              const r2 = b.aoe * b.aoe;
+              for (const e2 of this.enemies) {
+                if (!e2.alive) continue;
+                if (dist2(b.x, b.y, e2.x, e2.y) <= r2) {
+                  e2.hit(b.damage);
+                  if (!e2.alive) this.onEnemyKilled(e2);
+                }
+              }
+              if (this.settings.audio) SFX.explode();
+              this.shake = Math.min(1.2, this.shake + 0.6);
+              const count = this.settings.particles === 'high' ? 36 : this.settings.particles === 'med' ? 22 : 12;
+              for (let i = 0; i < count; i++) {
+                const a = Math.random() * TAU;
+                const sp = rnd(50, 220);
+                const vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
+                this.particles.push(new Particle(b.x, b.y, vx, vy, rnd(0.3, 0.9), '#ffa94d'));
+              }
+            } else {
+              e.hit(b.damage);
+              if (!e.alive) this.onEnemyKilled(e);
+            }
+            b.alive = false;
+            break;
+          }
+        }
+      }
+
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        const rr = this.player.r + e.r, rr2 = rr * rr;
+        if (dist2(this.player.x, this.player.y, e.x, e.y) <= rr2) {
+          this.player.takeDamage(e.kind === 'tank' ? 24 : 15, this);
+          if (this.settings.audio) SFX.hit();
+          e.alive = false;
+          this.onEnemyKilled(e, true);
+        }
+      }
+
+      for (const pu of this.powerups) {
+        const rr = this.player.r + pu.r, rr2 = rr * rr;
+        if (dist2(this.player.x, this.player.y, pu.x, pu.y) <= rr2) {
+          pu.apply(this.player);
+          if (this.settings.audio) SFX.power();
+        }
+      }
+    }
+    onEnemyKilled(e, byTouch = false) { const isMp = !!(this.net && this.net.room); if (!isMp) { this.score += e.reward; if (this.profile) { this.profile.coins = (this.profile.coins || 0) + e.reward; saveProfile(this.profile); } } const count = this.settings.particles === 'high' ? 26 : this.settings.particles === 'med' ? 16 : 8; for (let i = 0; i < count; i++) { const a = Math.random() * TAU; const sp = rnd(30, 160); const vx = Math.cos(a) * sp, vy = Math.sin(a) * sp; this.particles.push(new Particle(e.x, e.y, vx, vy, rnd(0.3, 0.9), e.color)); } if (!byTouch && this.settings.audio) SFX.explode(); if (Math.random() < 0.12) { const kinds = ['rapid', 'spread', 'heal', 'shield']; const kind = kinds[(Math.random() * kinds.length) | 0]; this.powerups.push(new PowerUp(e.x, e.y, kind)); } }
+    spawnEnemy() { const margin = 24; const side = rndi(0, 3); let x = 0, y = 0; if (side === 0) { x = rnd(0, this.w); y = -margin; } if (side === 1) { x = this.w + margin; y = rnd(0, this.h); } if (side === 2) { x = rnd(0, this.w); y = this.h + margin; } if (side === 3) { x = -margin; y = rnd(0, this.h); } const t = this.waveTime; let kind = 'chaser'; const r = Math.random(); if (t > 8 && r < 0.25) kind = 'fast'; if (t > 20 && r < 0.42) kind = 'fast'; if (t > 30 && r < 0.16) kind = 'tank'; const e = new Enemy(x, y, kind); this.enemies.push(e); }
+    drawBackground(ctx) { const w = this.w, h = this.h; ctx.save(); ctx.globalAlpha = 0.8; const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0d1320'); g.addColorStop(1, '#0a0f17'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore(); ctx.save(); ctx.strokeStyle = 'rgba(84,225,255,0.08)'; const t = this.bgTime * 20; const step = 36; ctx.translate((t % step), (t % step)); for (let x = -step; x < w + step; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); } for (let y = -step; y < h + step; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); } ctx.restore(); }
     draw(){ const ctx=this.ctx; const w=this.w, h=this.h; ctx.save(); ctx.setTransform(1,0,0,1,0,0); this.drawBackground(ctx); if(this.settings.shake && this.shake>0){ const s=this.shake; ctx.translate((Math.random()-0.5)*8*s,(Math.random()-0.5)*8*s); }
       for(const pu of this.powerups) pu.draw(ctx); for(const b of this.bullets) b.draw(ctx); for(const e of this.enemies) e.draw(ctx); for(const pa of this.particles) pa.draw(ctx); for(const peer of this.peers.values()) peer.draw(ctx); this.player.draw(ctx);
       const hpPct=Math.max(0,this.player.hp/this.player.maxHp); const shPct=Math.max(0,this.player.shield/this.player.maxShield); const barW=180, barH=10, pad=8; const x0=10, y0=h-10-(barH*2+pad); ctx.save(); ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.fillRect(x0,y0,barW,barH); ctx.fillStyle='#ff6b6b'; ctx.fillRect(x0,y0,barW*hpPct,barH); ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.fillRect(x0,y0+barH+pad,barW,barH); ctx.fillStyle='#54e1ff'; ctx.fillRect(x0,y0+barH+pad,barW*shPct,barH); ctx.restore();
